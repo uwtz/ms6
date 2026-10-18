@@ -1,25 +1,33 @@
-using Unity.VisualScripting;
+using UnityEditor.PackageManager;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class InventoryUI : MonoBehaviour
 {
     [SerializeField] private Inventory inventory;
-    [SerializeField] private GameObject cellsParent;
+    [SerializeField] private RectTransform cellsParent;
     [SerializeField] private GameObject cellPrefab;
     private Image[,] gridUI;
 
     void Awake()
     {
-        if (TryGetComponent<GridLayoutGroup>(out GridLayoutGroup glg))
-            glg.constraintCount = inventory.width;
+        //TODO: set inventory background dimension based on inventory size?
+        // or set inventory size based on initial ui setup
+
+        if (!cellsParent.TryGetComponent<GridLayoutGroup>(out GridLayoutGroup glg))
+            {Debug.Log("No glg???"); return;}
+        
+        for (int i=cellsParent.childCount-1; i>=0; i--)
+            Destroy(cellsParent.GetChild(i).gameObject);
+
+        glg.constraintCount = inventory.width;
 
         gridUI = new Image[inventory.width, inventory.height];
 
         for (int y=0; y<inventory.height; y++)
             for (int x=0; x<inventory.width; x++)
             {
-                GameObject cell = Instantiate(cellPrefab, cellsParent.transform);
+                GameObject cell = Instantiate(cellPrefab, cellsParent);
                 cell.name = $"{cellPrefab.name} ({x}, {y})";
                 gridUI[x,y] = cell.GetComponent<Image>();
             }
@@ -42,6 +50,6 @@ public class InventoryUI : MonoBehaviour
 
     void CreateItemUI(PlacedItem placedItem)
     {
-        
+         
     }
 }

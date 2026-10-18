@@ -3,11 +3,15 @@ using UnityEngine.EventSystems;
 
 public class InventoryItemUI : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
-    PlacedItem placedItem;
+    Item item;
 
-    public void Initialize(PlacedItem placedItem)
+    public void Set(Item item)
     {
-        this.placedItem = placedItem;
+        this.item = item;
+    }
+    public void SetEmpty()
+    {
+        item = null;
     }
 
     public void OnBeginDrag(PointerEventData eventData)
