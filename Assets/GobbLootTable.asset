@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7db95a106f849c29074c276abfe03cb, type: 3}
+  m_Name: GobbLootTable
+  m_EditorClassIdentifier: Assembly-CSharp::LootTable
+  entries:
+  - baseItem: {fileID: 11400000, guid: 29e7d450074e04e1180b1dce8c671d09, type: 2}
+    weight: 1
+    minCount: 1
+    maxCount: 8
+  - baseItem: {fileID: 11400000, guid: 52c65719e54094adab8920beb214ecfc, type: 2}
+    weight: 0.5
+    minCount: 1
+    maxCount: 1
+  - baseItem: {fileID: 11400000, guid: f96a64eaef7414bf38b00b79ce3f038f, type: 2}
+    weight: 0.1
+    minCount: 1
+    maxCount: 1
+  - baseItem: {fileID: 11400000, guid: ee723f29045824a859b675e406783a6e, type: 2}
+    weight: 0.1
+    minCount: 1
+    maxCount: 1
+  - baseItem: {fileID: 11400000, guid: b4ba92b9412b94c56a96fba9b55bd56b, type: 2}
+    weight: 0.1
+    minCount: 1
+    maxCount: 1
+  - baseItem: {fileID: 11400000, guid: 769d34b3e7dd94fc39a50cf497f6ed15, type: 2}
+    weight: 0.3
+    minCount: 1
+    maxCount: 1

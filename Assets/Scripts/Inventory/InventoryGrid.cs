@@ -1,13 +1,32 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+
+public enum ItemPlacementResult
+{
+    Failed,
+    Placed,
+    Swapped,
+    Stacked,
+    PartiallyStacked
+}
 
 /*
  * a 2d grid that stores ItemDatas
  * each ItemData takes up an W x H space on the grid
  * each ItemData is stored in a PlacedItem instance
  *
+ * x=0 y=0 is at top left
+ *
  * PlacedItem: stores a ItemData and the top left position of the item in the grid
+ *
+ *
+ *
+ *
+ * !!! (I think) PlacedItem should ONLY be used internally by InventoryGrid
  */
+
+ [Serializable]
 public class InventoryGrid
 {
     public int width;
@@ -22,64 +41,185 @@ public class InventoryGrid
         grid = new PlacedItem[width, height];
     }
 
-    public PlacedItem GetItem(int x, int y)
+    public Item GetItem(int x, int y)
     {
-        return grid[x,y];
+        return grid[x,y].item;
     }
 
     public bool CanPlace(Item item, int x, int y)
     {
-        int w = item.width;
-        int h = item.height;
+        return TryGetOverlappingItems(item, x, y, out List<PlacedItem> overlappingItems)
+            && overlappingItems.Count == 0;
+    }
 
-        if (x<0 || y<0 || x+w>width || y+h>height)
+    public bool IsInBounds(Item item, int x, int y)
+    {
+        return item != null
+            && item.baseItem != null
+            && x >= 0
+            && y >= 0
+            && x + item.baseItem.width <= width
+            && y + item.baseItem.height <= height;
+    }
+
+    public int GetOverlappingItemCount(Item item, int x, int y)
+    {
+        return TryGetOverlappingItems(item, x, y, out List<PlacedItem> overlappingItems)
+            ? overlappingItems.Count
+            : -1;
+    }
+
+    public ItemPlacementResult TryPlaceItem(Item item, int x, int y, out Item displacedItem)
+    {
+        displacedItem = null;
+
+        if (!TryGetOverlappingItems(item, x, y, out List<PlacedItem> overlappingItems)
+            || overlappingItems.Count > 1)
+            return ItemPlacementResult.Failed;
+
+        if (overlappingItems.Count == 0)
+        {
+            PlaceItem(item, x, y);
+            return ItemPlacementResult.Placed;
+        }
+
+        PlacedItem overlappingItem = overlappingItems[0];
+        if (overlappingItem.item.CanStackWith(item))
+        {
+            int originalCount = item.Count;
+            int remainingCount = overlappingItem.item.AddToStack(originalCount);
+            int addedCount = originalCount - remainingCount;
+
+            if (addedCount > 0)
+            {
+                item.RemoveFromStack(addedCount);
+                return item.Count == 0
+                    ? ItemPlacementResult.Stacked
+                    : ItemPlacementResult.PartiallyStacked;
+            }
+        }
+
+        displacedItem = overlappingItem.item;
+        Remove(overlappingItem);
+        PlaceItem(item, x, y);
+        return ItemPlacementResult.Swapped;
+    }
+
+    private bool TryGetOverlappingItems(
+        Item item,
+        int x,
+        int y,
+        out List<PlacedItem> overlappingItems)
+    {
+        overlappingItems = new List<PlacedItem>();
+        if (!IsInBounds(item, x, y))
             return false;
-        
-        for (int i=x; i<x+w; i++)
-            for (int j=y; j<y+h; j++)
-                if (grid[i,j] != null)
-                    return false;
-        
+
+        for (int cellX = x; cellX < x + item.baseItem.width; cellX++)
+        for (int cellY = y; cellY < y + item.baseItem.height; cellY++)
+        {
+            PlacedItem occupant = grid[cellX, cellY];
+            if (occupant != null && !overlappingItems.Contains(occupant))
+                overlappingItems.Add(occupant);
+        }
+
         return true;
     }
 
-    public PlacedItem Place(Item item, int x, int y)
+    public ItemPlacementResult TryPlaceItem(Item item, out int x, out int y)
     {
-        if (!CanPlace(item, x, y))
-            return null;
-        
+        if (item == null || item.Count <= 0 || item.baseItem == null)
+        {
+            x = y = -1;
+            return ItemPlacementResult.Failed;
+        }
+
+        bool mergedIntoStack = false;
+        if (item.baseItem.stackable)
+        {
+            foreach (PlacedItem placedItem in placedItems)
+            {
+                if (!placedItem.item.CanStackWith(item))
+                    continue;
+
+                int originalCount = item.Count;
+                int remainingCount = placedItem.item.AddToStack(originalCount);
+                int addedCount = originalCount - remainingCount;
+                if (addedCount <= 0)
+                    continue;
+
+                item.RemoveFromStack(addedCount);
+                mergedIntoStack = true;
+
+                if (item.Count == 0)
+                {
+                    x = y = -1;
+                    return ItemPlacementResult.Stacked;
+                }
+            }
+        }
+
+        if (TryFindFreeSpot(item, out x, out y))
+        {
+            PlaceItem(item, x, y);
+            return ItemPlacementResult.Placed;
+        }
+
+        x = y = -1;
+        return mergedIntoStack
+            ? ItemPlacementResult.PartiallyStacked
+            : ItemPlacementResult.Failed;
+    }
+
+    private void PlaceItem(Item item, int x, int y)
+    {
         var placedItem = new PlacedItem(item, x, y);
-        int w = item.width;
-        int h = item.height;
-
-        for (int i=x; i<x+w; i++)
-            for (int j=y; j<y+h; j++)
-                grid[i, j] = placedItem;
-
+        FillCells(placedItem);
         placedItems.Add(placedItem);
+    }
 
-        return placedItem;
+    private void FillCells(PlacedItem placedItem)
+    {
+        for (int cellX = placedItem.x; cellX < placedItem.x + placedItem.item.baseItem.width; cellX++)
+        for (int cellY = placedItem.y; cellY < placedItem.y + placedItem.item.baseItem.height; cellY++)
+            grid[cellX, cellY] = placedItem;
     }
 
     public void Remove(PlacedItem placedItem)
     {
-        for (int i=placedItem.x; i<placedItem.x + placedItem.item.width; i++)
-            for (int j=placedItem.y; j<placedItem.y + placedItem.item.height; j++)
+        for (int i=placedItem.x; i<placedItem.x + placedItem.item.baseItem.width; i++)
+            for (int j=placedItem.y; j<placedItem.y + placedItem.item.baseItem.height; j++)
                 grid[i,j] = null;
-
-        // might need to parse through all cell and check if item matches
-        // this way an item already removed can be used to call Remove() and remove something else instead
 
         placedItems.Remove(placedItem);
     }
 
-    public bool TryFindFreeSpot(Item item, out int foundX, out int foundY)
+    public bool TryRemoveItem(Item item, out int x, out int y)
     {
-        int w = item.width;
-        int h = item.height;
+        for (int i = 0; i < placedItems.Count; i++)
+        {
+            PlacedItem placedItem = placedItems[i];
+            if (placedItem.item != item)
+                continue;
 
-        for (int i=0; i<width; i++)
-            for (int j=0; j<height; j++)
+            x = placedItem.x;
+            y = placedItem.y;
+            Remove(placedItem);
+            return true;
+        }
+
+        x = -1;
+        y = -1;
+        return false;
+    }
+
+    private bool TryFindFreeSpot(Item item, out int foundX, out int foundY)
+    {
+        int w = item.baseItem.width;
+        int h = item.baseItem.height;
+
+        for (int j=0; j<height; j++)
+            for (int i=0; i<width; i++)
                 if (CanPlace(item, i, j))
                 {
                     foundX = i;
